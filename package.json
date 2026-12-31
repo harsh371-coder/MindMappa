@@ -1,0 +1,47 @@
+{
+  "name": "academic-intelligence",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Academic Intelligence (AIC-2027-P02) — Learning Intelligence monorepo for AI Mill demonstration",
+  "packageManager": "npm@10.9.2",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/domain",
+    "packages/contracts",
+    "apps/api",
+    "apps/worker",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@ai/domain && npm run build --workspace=@ai/contracts && npm run build --workspace=@ai/api && npm run build --workspace=@ai/worker && npm run build --workspace=@ai/web",
+    "dev:api": "npm run dev --workspace=@ai/api",
+    "dev:worker": "npm run dev --workspace=@ai/worker",
+    "dev:web": "npm run dev --workspace=@ai/web",
+    "typecheck": "tsc -b packages/domain packages/contracts apps/api apps/worker apps/web",
+    "lint": "npm run typecheck",
+    "migrate": "node apps/api/dist/db/migrate.js",
+    "seed": "node apps/api/dist/db/seed.js",
+    "seed:fresh": "node apps/api/dist/db/seed.js --scenario=fresh",
+    "seed:live": "node apps/api/dist/db/seed.js --scenario=live",
+    "seed:complete": "node apps/api/dist/db/seed.js --scenario=complete",
+    "seed:reset": "node apps/api/dist/db/seed.js --reset --confirm=RESET_DEMO_ONLY",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:p0": "vitest run tests/unit tests/integration -t \"T-01|T-02|T-03|T-04|T-05|T-06|T-07|T-08|T-09|T-10|T-11|T-12|T-13|T-14|T-15|T-16|T-17|T-21|T-22|boundary|P0\"",
+    "test:e2e": "playwright test",
+    "test:load": "node tests/load/submit-load.mjs",
+    "slides": "python presentation/generate_slides.py"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
+    "@playwright/test": "^1.49.1",
+    "@axe-core/playwright": "^4.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

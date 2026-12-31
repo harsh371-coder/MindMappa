@@ -1,0 +1,47 @@
+{
+  "parts": [
+    {
+      "min": 5,
+      "title": "Predict",
+      "activity": "Ask learners: if an ammeter before a bulb reads 0.5 A, what will an ammeter after the bulb read? Collect silent predictions.",
+      "materials": ["projector"],
+      "sources": ["S-14"]
+    },
+    {
+      "min": 10,
+      "title": "Two-ammeter simulation in LabVerse",
+      "activity": "Demonstrate the Ohm's law circuit at 1 V to 5 V with two ammeters A1 and A2 in series so learners observe equal readings.",
+      "materials": ["projector", "labverse"],
+      "sources": ["S-14"]
+    },
+    {
+      "min": 8,
+      "title": "Group discussion",
+      "activity": "Pairs compare their prediction with both meter readings and write one sentence explaining why charge is conserved around the loop.",
+      "materials": ["board"],
+      "sources": ["S-14"]
+    },
+    {
+      "min": 7,
+      "title": "Worked example",
+      "activity": "Model Ohm's law with V = 6 V and R = 3 Ω to find I = 2 A, checking units before substituting.",
+      "materials": ["projector", "board"],
+      "sources": ["S-22"],
+      "calculation": { "kind": "current", "volts": 6, "ohms": 3, "amperes": 2 }
+    },
+    {
+      "min": 8,
+      "title": "Practice in three levels",
+      "activity": "Assign targeted three-item MentorMind sets: series current checks, rearranging V = I × R, and two-resistor challenge.",
+      "materials": ["worksheets"],
+      "sources": ["S-22"]
+    },
+    {
+      "min": 2,
+      "title": "Exit check",
+      "activity": "One quick question comparing current before and after a resistor in series.",
+      "materials": ["board"],
+      "sources": ["S-14"]
+    }
+  ]
+}

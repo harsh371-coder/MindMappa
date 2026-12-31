@@ -1,0 +1,197 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: academic_intelligence
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_postgres_pw_change_me}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d academic_intelligence"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: quay.io/minio/minio:latest
+    profiles: ["storage"]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY:-minioadmin_local}
+      MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_KEY:-miniosecret_local_change_me}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  scanner:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    profiles: ["scanner"]
+    ports:
+      - "127.0.0.1:3310:3310"
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_ADMIN_URL: postgres://postgres:${POSTGRES_PASSWORD:-local_dev_postgres_pw_change_me}@postgres:5432/academic_intelligence
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-local_dev_app_pw_change_me}
+    command: ["node", "apps/api/dist/db/migrate.js"]
+    restart: "no"
+
+  # Dedicated one-time seed service (uses DATABASE_ADMIN_URL — keeps restricted app container least-privileged!)
+  seed:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    profiles: ["seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      DATABASE_ADMIN_URL: postgres://postgres:${POSTGRES_PASSWORD:-local_dev_postgres_pw_change_me}@postgres:5432/academic_intelligence
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-local_dev_app_pw_change_me}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploadsdata:/app/uploads
+    command: ["node", "apps/api/dist/db/seed.js", "--scenario=complete"]
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgres://ai_app:${APP_DB_PASSWORD:-local_dev_app_pw_change_me}@postgres:5432/academic_intelligence
+      SESSION_SECRET: ${SESSION_SECRET:-dev_only_replace_via_bootstrap_64_hex_chars_00000000000000000000}
+      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      AI_MODE: ${AI_MODE:-fixed}
+      AI_MOCK_DELAY_MS: ${AI_MOCK_DELAY_MS:-250}
+      AI_MOCK_COST_RUPEES: ${AI_MOCK_COST_RUPEES:-0.12}
+      AI_DAILY_LIMIT_INR: ${AI_DAILY_LIMIT_INR:-50}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-mock-deterministic-v1}
+      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-academic-evidence-private}
+      STORAGE_REGION: ${STORAGE_REGION:-ap-south-1}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-minioadmin_local}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-miniosecret_local_change_me}
+      SCANNER_HOST: ${SCANNER_HOST:-scanner}
+      SCANNER_PORT: ${SCANNER_PORT:-3310}
+      SCANNER_MODE: ${SCANNER_MODE:-mock}
+      DEMO_MODE: ${DEMO_MODE:-true}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - uploadsdata:/app/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://ai_app:${APP_DB_PASSWORD:-local_dev_app_pw_change_me}@postgres:5432/academic_intelligence
+      SESSION_SECRET: ${SESSION_SECRET:-dev_only_replace_via_bootstrap_64_hex_chars_00000000000000000000}
+      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      AI_MODE: ${AI_MODE:-fixed}
+      AI_MOCK_DELAY_MS: ${AI_MOCK_DELAY_MS:-250}
+      AI_MOCK_COST_RUPEES: ${AI_MOCK_COST_RUPEES:-0.12}
+      AI_DAILY_LIMIT_INR: ${AI_DAILY_LIMIT_INR:-50}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-mock-deterministic-v1}
+      DEMO_MODE: ${DEMO_MODE:-true}
+    command: ["node", "apps/worker/dist/index.js"]
+    healthcheck:
+      disable: true
+
+  # Isolated disposable test database & runner (never touches owner's active postgres volume!)
+  postgres-test:
+    image: postgres:16-alpine
+    profiles: ["test"]
+    environment:
+      POSTGRES_DB: academic_intelligence_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: test_only_postgres_pw
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d academic_intelligence_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  test-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: test
+    profiles: ["test"]
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    environment:
+      NODE_ENV: test
+      DATABASE_ADMIN_URL: postgres://postgres:test_only_postgres_pw@postgres-test:5432/academic_intelligence_test
+      DATABASE_URL: postgres://ai_app:test_only_app_pw@postgres-test:5432/academic_intelligence_test
+      APP_DB_PASSWORD: test_only_app_pw
+      SESSION_SECRET: test_only_session_secret_0123456789abcdef0123456789abcdef
+      FIELD_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      DEMO_MODE: "true"
+      DEMO_PASSWORD: TestPassword-Local-Only
+      AI_MODE: fixed
+      SCANNER_MODE: mock
+      REQUIRE_INTEGRATION: "true"
+    command: ["sh", "-c", "node apps/api/dist/db/migrate.js && node apps/api/dist/db/seed.js --scenario=complete && npm run test:unit && npm run test:integration"]
+
+volumes:
+  pgdata:
+  miniodata:
+  uploadsdata:

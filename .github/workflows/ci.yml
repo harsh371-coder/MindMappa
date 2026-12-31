@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: academic_intelligence
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+
+    env:
+      DATABASE_ADMIN_URL: postgresql://postgres:ci_postgres_password@localhost:5432/academic_intelligence
+      DATABASE_URL: postgresql://ai_app:ci_app_password@localhost:5432/academic_intelligence
+      APP_DB_PASSWORD: ci_app_password
+      SESSION_SECRET: ci_session_secret_0123456789abcdef0123456789abcdef
+      FIELD_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      AI_MODE: fixed
+      SCANNER_MODE: mock
+      DEMO_MODE: "true"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test:unit
+      - run: npm run migrate
+      - run: npm run seed:complete
+      - run: npm run test:integration
+        env:
+          REQUIRE_INTEGRATION: "true"
+      - run: npm audit --audit-level=critical
