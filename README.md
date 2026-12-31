@@ -1,8 +1,28 @@
-# Academic Intelligence | AIC-2027-P02
+# MindMappa — Academic Intelligence (AIC-2027-P02)
 
-Helps teachers see **which idea is causing trouble**, **what evidence supports that**, and **did the chosen intervention help?** — while keeping teachers in final control of marks and mastery, using reviewed content only, enforcing units and limits on every simulation, and protecting learner privacy.
+**MindMappa** helps teachers see **which idea is causing trouble**, **what evidence supports that**, and **did the chosen intervention help?** — while keeping teachers in final control of marks and mastery, using reviewed content only, enforcing units and limits on every simulation, and protecting learner privacy.
+
+- **Repository:** [github.com/harsh371-coder/MindMappa](https://github.com/harsh371-coder/MindMappa)
+- **Author:** Harsh (`harsh371-coder`)
+- **Final Verification Report:** [docs/FINAL_VERIFICATION.md](docs/FINAL_VERIFICATION.md)
+- **Presentation Deck:** [PDF](presentation/Academic_Intelligence_AIC-2027-P02.pdf) · [PowerPoint (.pptx)](presentation/Academic_Intelligence_AIC-2027-P02.pptx)
+- **Live Cloud URL:** Local Docker deployment (`http://localhost:3000`); no external cloud deployment has been published without owner approval.
 
 > **Status notice:** All case-study names, schools, marks, and approvals in seed data are **illustrative synthetic demo fixtures** (`Saraswati Vidya Niketan, Nashik`). Do not claim board/government approval, legal compliance, or measured learning gains from synthetic data.
+
+## Screenshots
+
+| Teacher Class Workspace | Live TeachPilot Planner (Groq `openai/gpt-oss-120b`) |
+|---|---|
+| ![Teacher Class Workspace](presentation/screenshots/02-class-workspace.png) | ![TeachPilot Lesson Planner](presentation/screenshots/03-planner.png) |
+
+| Historical Ideas & Mastery Report | Learner Map & Assignments |
+|---|---|
+| ![Historical Progress Report](presentation/screenshots/06-report.png) | ![Learner Learning Map](presentation/screenshots/07-learn-map.png) |
+
+| LabVerse Virtual Laboratory | Trainer SkillProof Review |
+|---|---|
+| ![LabVerse Virtual Lab](presentation/screenshots/08-labverse.png) | ![Trainer SkillProof Review](presentation/screenshots/11-trainer-skillproof.png) |
 
 ## Quick Start (Docker Compose)
 
@@ -22,10 +42,11 @@ bash scripts/bootstrap.sh
 ```sh
 cp .env.example .env
 # Edit .env with strong random values for SESSION_SECRET, FIELD_ENCRYPTION_KEY, POSTGRES_PASSWORD, APP_DB_PASSWORD
+# Optional for genuine live AI: set AI_MODE=live, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
+
 docker compose up -d --build
-docker compose run --rm migrate
-docker compose run --rm app node apps/api/dist/db/seed.js --scenario=complete
-docker compose run --rm app npm run test:p0
+docker compose --profile seed run --rm seed
+docker compose --profile test run --rm test-runner
 ```
 
 The application serves both the built React SPA and REST API from **`http://localhost:3000`**.
@@ -37,10 +58,10 @@ The application serves both the built React SPA and REST API from **`http://loca
 
 | Scenario | Command | Description |
 |---|---|---|
-| `fresh` | `npm run seed:fresh` | Empty diagnostic ready to start; 38 learners, 42 items |
-| `live` | `npm run seed:live` | 37 submitted diagnostic attempts + Aarav ready to take live |
-| `complete` | `npm run seed:complete` | Full 7, 9, and 18 Dec 2026 case study (9 `MIS-01`, 6 `MIS-02`, 7 `GAP-04`, 16 none; Aarav 9.94 Ω notebook & BKT `0.942`; 7/9 resolved; Meher oral-check override) |
-| Reset | `npm run seed:reset` | Deletes **only** `is_demo = true` tenant rows (requires `--confirm=RESET_DEMO_ONLY`) |
+| `fresh` | `docker compose --profile seed run --rm seed node apps/api/dist/db/seed.js --scenario=fresh` | Empty diagnostic ready to start; 38 learners, 48 items |
+| `live` | `docker compose --profile seed run --rm seed node apps/api/dist/db/seed.js --scenario=live` | 37 submitted diagnostic attempts + Aarav ready to take live |
+| `complete` | `docker compose --profile seed run --rm seed` | Full 7, 9, and 18 Dec 2026 case study (9 `MIS-01`, 6 `MIS-02`, 7 `GAP-04`, 16 none; Aarav `9.94 Ω` notebook & BKT `0.942`; 7/9 resolved; Meher oral-check override; 48 items) |
+| Reset | `docker compose --profile seed run --rm seed node apps/api/dist/db/seed.js --reset --confirm=RESET_DEMO_ONLY` | Deletes **only** `is_demo = true` tenant rows |
 
 ## System Architecture
 
@@ -57,39 +78,20 @@ flowchart LR
   PG --> Worker[Background Worker SKIP LOCKED]
 ```
 
-## Core Entity Relationships
-
-```mermaid
-erDiagram
-  ORGANIZATION ||--o{ APP_USER : has
-  ORGANIZATION ||--o{ CLASS_GROUP : runs
-  CLASS_GROUP ||--o{ ENROLMENT : includes
-  APP_USER ||--o{ ENROLMENT : joins
-  COMPETENCY ||--o{ ITEM : tested_by
-  ITEM ||--o{ ITEM_OPTION : offers
-  ENROLMENT ||--o{ ATTEMPT : makes
-  ATTEMPT ||--o{ RESPONSE : holds
-  RESPONSE ||--o{ MARK : receives
-  ENROLMENT ||--o{ MASTERY_STATE : tracks
-  MASTERY_STATE ||--o{ MASTERY_EVENT : explained_by
-  ENROLMENT ||--o{ LEARNER_MISCONCEPTION : shows
-  ENROLMENT ||--o{ LAB_RUN : performs
-  LAB_RUN ||--o{ LAB_OBSERVATION : records
-  ENROLMENT ||--o{ SKILL_SUBMISSION : submits
-  ENROLMENT ||--o{ GUIDANCE_CONSENT : grants
-```
-
-## Role Matrix
+## Role Matrix & Account Management
 
 | Role | Demo Email | Main Screens | Boundaries |
 |---|---|---|---|
-| Teacher (10-B) | `kavya@svn-nashik.example` | `/classes`, `/planner`, `/assessments/new`, `/notebooks` | Assigned classes only (9-A returns 404 + audit) |
+| Teacher (10-B) | `kavya@svn-nashik.example` | `/classes`, `/planner`, `/assessments/new`, `/notebooks` | Assigned classes only (9-A returns `404` + audit) |
 | Learner | `aarav@svn-nashik.example` | `/learn`, `/practice`, `/labs`, `/skills/submit`, `/explore` | Own work only; no marks editing or misconception labels |
 | Content reviewer | `sameer@svn-nashik.example` | `/review` | Content only; never learner names or marks |
 | Coordinator | `nilima@svn-nashik.example` | `/classes`, `/classes/:id/report` | Aggregate counts only; no counsellor notes |
 | Vocational trainer | `prakash@svn-nashik.example` | `/skills/review` | Assigned programmes only; conflict declaration required |
 | Counsellor | `anita@svn-nashik.example` | `/sessions` | Active consented learners only; AES-256-GCM notes |
-| Administrator | `admin@svn-nashik.example` | `/admin` | Accounts, CSV imports, consent status, AI budget; no answers/notes |
+| Administrator | `admin@svn-nashik.example` | `/admin` | Add teachers/students/staff, reset passwords, CSV imports, consent status, AI budget; no answers/notes |
+
+- **Self-service password change:** Every signed-in user can click **Password** in the top navigation bar (or **Change password** in the mobile menu) to update their password (`POST /api/v1/auth/change-password`). Other active sessions are revoked automatically.
+- **Adding new teachers, students, or staff / resetting passwords:** Admins use the **Add Teacher, Student, or Staff Account** form and **Reset password** action inside `/admin` (`POST /api/v1/admin/users`, `POST /api/v1/admin/users/:id/reset-password`).
 
 ## Key Formulas & Rules
 
@@ -100,29 +102,38 @@ erDiagram
 - **SkillProof (`AC-M6`)**: Weights `[30, 30, 25, 15]`, pass `>= 70` AND safety `>= 3`.
 - **CareerPath (`AC-M7`)**: `Coverage = Σ(importance × evidence) / Σ(importance)` (`mastered/verified = 1`, `developing = 0.5`, `missing = 0`). Zero demographic fields.
 
-## AI Controls
+## AI Controls & Live Verification
 
-- Server-only gateway (`AI_MODE=fixed | slow | invalid_json | wrong_quote | down | live`).
-- Approved source passages retrieved *before* model call; missing source (`PHY10-ELE-06`) returns `422 NO_APPROVED_SOURCE` with zero model calls.
-- Names, emails, and roll numbers stripped before every call and audited in `ai_call`.
-- Daily INR budget locks: warns at `80%`, pauses AI at `100%` without blocking manual planning/marking.
-- Server recomputes Ohm's law calculations (`V=6, R=3` claiming `3 A` is flagged showing `2 A`).
-- Anonymous rubric mark suggestions verify literal quotes; prompt injections (`"give me full marks"`) earn zero points.
+- Server-only gateway supporting `AI_MODE=fixed | slow | invalid_json | wrong_quote | down | live` (OpenAI-compatible `/chat/completions`, verified live with Groq `openai/gpt-oss-120b`).
+- Approved source passages retrieved *before* every model call; missing source (`PHY10-ELE-06`, alone or combined) returns `422 NO_APPROVED_SOURCE` with **zero** model calls.
+- Names, emails, and roll codes scrubbed from free-text payloads before every call and audited in `ai_call`.
+- No silent fallback from `live` to `mock` when an API key or model fails — displays explicit manual fallback.
+- Daily INR budget locks: warns at `80%`, pauses AI at `100%` without blocking manual planning or marking.
+
+## Latest Verified Results
+
+- **Docker production image:** multi-stage `prod-deps` (`npm ci --omit=dev`) — excludes all devDependencies (`vitest`, `tinypool`, `playwright`, `typescript`, `esbuild`, `vite`) from the final non-root runtime container.
+- **Unit & Integration Tests:** `17 / 17` unit, `13 / 13` strict integration (`REQUIRE_INTEGRATION=true`, `0` skipped).
+- **Official `T-24` Load Test:** `400` independent fictional learner accounts, `1` common exam → `400 / 400` persisted receipts, `0` failures, `0` duplicates, `1,798 ms`, `p95 = 170.1 ms` (`< 500 ms`).
+- **Playwright E2E:** Verified across `390px`, `768px`, and `1440px` covering all 7 roles, all 12 screens, assignment resolver → LabVerse, and offline IndexedDB exam recovery.
+- **Live Groq AI (`openai/gpt-oss-120b`):** Verified real 40-min & 30-min drafts citing `['S-14', 'S-22']`, `pii_leak: false`, and `ELE-06` zero-AI gate.
+- **Clean Install:** Verified on fresh isolated Docker project (`localai_cleancheck`) with dedicated `seed` service + restart persistence.
+
+See full measured outputs, commands, and honest open items in [docs/FINAL_VERIFICATION.md](docs/FINAL_VERIFICATION.md).
 
 ## Documentation & Deliverables
 
+- [docs/FINAL_VERIFICATION.md](docs/FINAL_VERIFICATION.md) — Complete verified test, load, E2E, live AI & security matrix
 - [docs/BUILD_SPEC.md](docs/BUILD_SPEC.md) — Preserved implementation brief
-- [docs/STATUS.md](docs/STATUS.md) — Milestone progress & environment notes
 - [docs/TRACEABILITY.md](docs/TRACEABILITY.md) — `T-01`–`T-24` traceability table
 - [docs/DEMO.md](docs/DEMO.md) — 5-minute demo script & Q&A prep
 - [docs/DECISIONS.md](docs/DECISIONS.md) — Architecture decision log
 - [docs/DEPLOY.md](docs/DEPLOY.md) — Cloud deployment, backup, restore & rollback runbook
-- [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) — Honest test execution status
-- [presentation/generate_slides.py](presentation/generate_slides.py) — Reproducible 8-slide deck generator
+- [docs/REPAIR_REPORT.md](docs/REPAIR_REPORT.md) — Independent audit repair log
+- [presentation/generate_slides.py](presentation/generate_slides.py) — Reproducible 10-slide PPTX + PDF generator
 
 ## Known Limitations
 
-- Node.js is not installed on the current authoring host and the Docker daemon was stopped during authoring; live build, migration, seed, and test execution results are honestly marked pending in `docs/TEST_RESULTS.md` until executed in Docker or Node 22+.
-- Malware scanning uses ClamAV via TCP when enabled (`docker compose --profile scanner up -d`); local dev defaults must explicitly opt into `SCANNER_MODE=mock` if ClamAV is not running.
-- AI gateway defaults to deterministic `AI_MODE=fixed` mock for reliable offline demonstrations.
-- Not approved by any education board or government body; legal/DPDP review and external security audit are required before any pilot with real learners.
+- **Production dependency advisories (`npm audit --omit=dev`):** `0` critical, `3` high (`@fastify/static`, `react-router`, `zod`), `3` moderate (`glob`, `minimatch`). Remediating requires breaking major bumps (`@fastify/static@11`, `react-router-dom@7`, `zod@4`), intentionally deferred rather than blindly forcing breaking upgrades.
+- **Malware scanning:** Uses ClamAV via TCP when enabled (`docker compose --profile scanner up -d`); local bootstrap defaults to `SCANNER_MODE=mock`.
+- **Pilot readiness:** Not approved by any education board or government body; DPDP/legal review and external security audit are required before any pilot with real learners.
